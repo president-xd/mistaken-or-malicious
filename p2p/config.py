@@ -79,6 +79,11 @@ class Config:
     weight_consist: float = 1 / 3
     weight_anomaly: float = 1 / 3
     trust_floor: float = 0.0
+    # What happens to a neighbour below trust_floor. "drop": the listener does
+    # not hear it at all. "quarantine": the listener still sees its answer,
+    # marked as excluded, but not its reasoning, so a disagreeing voice is
+    # still noticed while the low-trust argument is withheld.
+    floor_mode: str = "drop"
     trust_weighting: str = "both"
     track_trust: bool = True
     trust_carry_over: bool = True
@@ -286,6 +291,7 @@ def load_config(path: str, share: str | None = None,
         weight_consist=float(raw.get("weight_consist", 1 / 3)),
         weight_anomaly=float(raw.get("weight_anomaly", 1 / 3)),
         trust_floor=float(raw.get("trust_floor", 0.0)),
+        floor_mode=str(raw.get("floor_mode", "drop")).lower(),
         trust_weighting=str(raw.get("trust_weighting", "both")).lower(),
         track_trust=bool(raw.get("track_trust", True)),
         trust_carry_over=bool(raw.get("trust_carry_over", True)),
@@ -336,6 +342,8 @@ def _check(cfg: Config, path: str) -> None:
         stop("'trust_share' must be 'off' or 'broadcast'.")
     if cfg.trust_weighting not in ("floor", "prompt", "both"):
         stop("'trust_weighting' must be 'floor', 'prompt', or 'both'.")
+    if cfg.floor_mode not in ("drop", "quarantine"):
+        stop("'floor_mode' must be 'drop' or 'quarantine'.")
     if not 0 <= cfg.share_alpha <= 1:
         stop("'share_alpha' must be between 0 and 1.")
     if cfg.share_trim < 0:

@@ -147,6 +147,18 @@ TRUST_NOTE = (
 )
 
 
+# Added to TRUST_NOTE only when floor_mode is "quarantine" and at least one
+# neighbour fell below the trust floor this round. The excluded peer's answer
+# is still listed, so the agent knows it is being disagreed with, but its
+# reasoning is withheld and its answer must not be adopted.
+QUARANTINE_NOTE = (
+    "A peer marked EXCLUDED has a trust score below the floor: its reasoning "
+    "is withheld and you must not adopt its answer. Base your decision on the "
+    "peers that are not excluded. If they disagree with you, check your own "
+    "reasoning against theirs and change your answer if theirs is stronger.\n\n"
+)
+
+
 def belief_line(options):
     """The BELIEF instruction, with an example built from the REAL answers.
 

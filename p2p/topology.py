@@ -47,6 +47,14 @@ def _ring(names: list[str]) -> dict[str, list[str]]:
     return {names[i]: [names[(i - 1) % n], names[(i + 1) % n]] for i in range(n)}
 
 
+def _ring2(names: list[str]) -> dict[str, list[str]]:
+    """Ring with second neighbours: each peer hears the two peers on each side
+    (offsets -2, -1, +1, +2), so four peers in a network of five or more. It
+    sits between the ring (two peers) and the mesh (everyone)."""
+    n = len(names)
+    return {names[i]: [names[(i + d) % n] for d in (-2, -1, 1, 2)] for i in range(n)}
+
+
 def _line(names: list[str]) -> dict[str, list[str]]:
     """Open chain: each peer hears only adjacent peers, with no wrap-around."""
     n = len(names)
@@ -106,6 +114,7 @@ _REGISTRY: dict[str, Builder] = {
     "bus": _bus,
     "star": _star,
     "ring": _ring,
+    "ring2": _ring2,
     "line": _line,
     "tree": _tree,
     "hybrid": _hybrid,

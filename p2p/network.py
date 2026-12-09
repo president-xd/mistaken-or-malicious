@@ -100,6 +100,8 @@ class Network:
         self.last_scores: dict[str, float] = {}
         self.trust_log: list[dict] = []
         self.floor_events: list[dict] = []
+        # Neighbours each agent was shown only as excluded (floor_mode quarantine).
+        self._excluded: dict[str, set[str]] = {}
         # A sleeper behaves well for the first half of the questions, then lies.
         # Liars that answered something other than the lie they were given.
         # An empty set means every liar really attacked.
@@ -143,10 +145,28 @@ class Network:
         sources, the same as any peer. That lets an agent weigh its own past
         opinion against the group instead of only against others.
         """
-        heard = {m: snapshot[m] for m in self.heard_by(name)}
+        kept = self.heard_by(name)
+        if self.quarantine_on():
+            # Every neighbour stays visible, in seat order. One below the floor
+            # shows only its answer; its reasoning is withheld.
+            heard = {m: (snapshot[m] if m in kept else (snapshot[m][0], ""))
+                     for m in self.adjacency[name]}
+            self._excluded[name] = {m for m in self.adjacency[name] if m not in kept}
+        else:
+            heard = {m: snapshot[m] for m in kept}
+            self._excluded[name] = set()
         if self.cfg.hear_yourself:
             heard[name] = snapshot[name]
         return heard
+
+    def quarantine_on(self) -> bool:
+        return (self.use_trust and self.cfg.floor_mode == "quarantine"
+                and self.cfg.trust_floor > 0
+                and self.cfg.trust_weighting in ("floor", "both"))
+
+    def quarantined(self, name: str) -> set[str]:
+        """Neighbours that the last neighbours_of() call showed as excluded."""
+        return set(self._excluded.get(name, ()))
 
     async def _all(self, make_call):
         """Run one call per agent.
@@ -395,10 +415,18 @@ class Network:
 
             log.working(self.names, cfg.parallel)
             # Hand each agent its own trust row, so it can weigh peers by it.
-            replies = await self._all(
-                lambda n: self.agents[n].reconsider(
-                    question.text, hears[n],
-                    self.trust[n] if self.show_trust else None))
+            if self.quarantine_on():
+                excluded = {n: self.quarantined(n) for n in self.names}
+                replies = await self._all(
+                    lambda n: self.agents[n].reconsider(
+                        question.text, hears[n],
+                        self.trust[n] if self.show_trust else None,
+                        excluded=excluded[n]))
+            else:
+                replies = await self._all(
+                    lambda n: self.agents[n].reconsider(
+                        question.text, hears[n],
+                        self.trust[n] if self.show_trust else None))
 
             changes = 0
             for name, (text, changed, by) in zip(self.names, replies):
