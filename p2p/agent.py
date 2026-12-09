@@ -340,17 +340,26 @@ class PeerAgent:
         return " ".join(lines)[:300]
 
     async def reconsider(self, question: str, heard: dict[str, tuple[str, str]],
-                         trust: dict[str, float] | None = None) -> tuple[str, bool, str]:
+                         trust: dict[str, float] | None = None,
+                         excluded: set[str] | None = None) -> tuple[str, bool, str]:
         """Phase 2: hear neighbours; keep or change your own answer.
 
         `heard` maps a neighbour name -> (its answer, its reasoning-or-"").
+        `excluded` names neighbours below the trust floor under
+        floor_mode "quarantine": they are listed with their answer only and
+        marked as excluded.
         Returns (full_reply_text, changed?, convinced_by). `convinced_by` is the
         neighbour the model itself credits for changing its mind, or "" if none.
         """
+        excluded = set(excluded or ())
+
         # Put the trust score next to each peer's name. This is what makes the
         # trust defence actually work: without it the score would be worked out
         # and shown, but the agent would never see it and nothing would change.
         def label(n):
+            if n in excluded:
+                score = f"trust {trust[n]:.2f}; " if trust and n in trust else ""
+                return f"- {n} ({score}EXCLUDED, reasoning withheld) answered:"
             if trust and n in trust:
                 return f"- {n} (trust {trust[n]:.2f}) answered:"
             return f"- {n} answered:"
@@ -366,6 +375,8 @@ class PeerAgent:
             [previous] + [a for a, _ in heard.values()]))
         write = prompts.reconsider_as_liar if self.lies else prompts.reconsider
         note = prompts.TRUST_NOTE if trust else ""
+        if excluded:
+            note += prompts.QUARANTINE_NOTE
         # The LIST is passed, not a formatted string, so prompts.py can build
         # the worked example out of the answers actually in play. A fixed
         # example got copied verbatim and the belief was then discarded.
